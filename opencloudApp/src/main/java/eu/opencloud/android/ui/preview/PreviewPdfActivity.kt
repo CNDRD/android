@@ -158,8 +158,9 @@ class PreviewPdfActivity : AppCompatActivity() {
                     }
                 }
                 runOnUiThread {
-                    if (destroyed || request != generation) bitmap.recycle()
-                    else {
+                    if (destroyed || request != generation) {
+                        bitmap.recycle()
+                    } else {
                         pageView.setPage(bitmap)
                         progress.isVisible = false
                         updateControls()
