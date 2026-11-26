@@ -2040,6 +2040,10 @@ class FileDisplayActivity : FileActivity(),
 
     override fun onFileClicked(file: OCFile) {
         when {
+            eu.opencloud.android.ui.preview.PreviewPdfActivity.isPdf(file.mimeType, file.fileName) -> {
+                openFile(file)
+            }
+
             PreviewImageFragment.canBePreviewed(file) -> {
                 // preview image - it handles the sync, if needed
                 startImagePreview(file)

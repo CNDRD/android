@@ -472,6 +472,14 @@ fun FragmentActivity.sendDownloadedFilesByShareSheet(ocFiles: List<OCFile>) {
 fun Activity.openOCFile(ocFile: OCFile) {
     val finalMimeType = MimetypeIconUtil.getBestMimeTypeForOpen(ocFile.mimeType, ocFile.fileName)
 
+    if (eu.opencloud.android.ui.preview.PreviewPdfActivity.isPdf(finalMimeType, ocFile.fileName)) {
+        startActivity(Intent(this, eu.opencloud.android.ui.preview.PreviewPdfActivity::class.java).apply {
+            data = getExposedFileUriForOCFile(this@openOCFile, ocFile)
+            putExtra(eu.opencloud.android.ui.preview.PreviewPdfActivity.EXTRA_TITLE, ocFile.fileName)
+        })
+        return
+    }
+
     val intentForSavedMimeType = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(getExposedFileUriForOCFile(this@openOCFile, ocFile), finalMimeType)
         flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
