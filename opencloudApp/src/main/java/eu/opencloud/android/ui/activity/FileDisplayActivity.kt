@@ -193,6 +193,7 @@ class FileDisplayActivity : FileActivity(),
     private lateinit var uploadsTab: EmbeddedUploadsTab
     private var waitingToSend: OCFile? = null
     private var waitingToOpen: OCFile? = null
+    private var waitingToOpenExternally = true
 
     private var localBroadcastManager: LocalBroadcastManager? = null
 
@@ -1776,7 +1777,7 @@ class FileDisplayActivity : FileActivity(),
 
     private fun openDownloadedFile() {
         waitingToOpen?.let {
-            openOCFile(it)
+            openOCFile(it, openExternally = waitingToOpenExternally)
         }
 
         waitingToOpen = null
@@ -1803,7 +1804,8 @@ class FileDisplayActivity : FileActivity(),
      *
      * @param file [OCFile] to download and preview.
      */
-    private fun startDownloadForOpening(file: OCFile) {
+    private fun startDownloadForOpening(file: OCFile, openExternally: Boolean = true) {
+        waitingToOpenExternally = openExternally
         waitingToOpen = file
         requestForDownload(file)
         val hasSecondFragment = secondFragment != null
@@ -2041,7 +2043,11 @@ class FileDisplayActivity : FileActivity(),
     override fun onFileClicked(file: OCFile) {
         when {
             eu.opencloud.android.ui.preview.PreviewPdfActivity.isPdf(file.mimeType, file.fileName) -> {
-                openFile(file)
+                if (file.isAvailableLocally) {
+                    openOCFile(file)
+                } else {
+                    startDownloadForOpening(file, openExternally = false)
+                }
             }
 
             PreviewImageFragment.canBePreviewed(file) -> {

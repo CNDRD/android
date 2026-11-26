@@ -77,10 +77,6 @@ public class FileOperationsHelper {
     public void openFile(OCFile ocFile) {
         if (ocFile != null) {
             String finalMimeType = MimetypeIconUtil.getBestMimeTypeForOpen(ocFile.getMimeType(), ocFile.getFileName());
-            if (eu.opencloud.android.ui.preview.PreviewPdfActivity.isPdf(finalMimeType, ocFile.getFileName())) {
-                eu.opencloud.android.extensions.ActivityExtKt.openOCFile(mFileActivity, ocFile);
-                return;
-            }
             Intent intentForSavedMimeType = getIntentForSavedMimeType(UriUtilsKt.INSTANCE.getExposedFileUriForOCFile(mFileActivity, ocFile),
                     finalMimeType, ocFile.getHasWritePermission());
 

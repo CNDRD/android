@@ -16,6 +16,7 @@ import io.mockk.unmockkObject
 import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,25 +34,30 @@ class PdfRoutingTest {
         mockkObject(UriUtilsKt)
         try {
             every { UriUtilsKt.getExposedFileUriForOCFile(activity, any()) } returns uri
-            // Helper is used for locally available files; extension for completed downloads.
             val cases = listOf(
                 OC_FILE.copy(remotePath = "/document.pdf", mimeType = "application/pdf"),
                 OC_FILE.copy(remotePath = "/DOCUMENT.PDF", mimeType = "application/octet-stream"),
                 OC_FILE.copy(remotePath = "/document", mimeType = "application/pdf")
             )
             cases.forEach { file ->
-                listOf<() -> Unit>(
-                    { activity.openOCFile(file) },
-                    { FileOperationsHelper(activity).openFile(file) }
-                ).forEach { open ->
-                    open()
-                    assertEquals(PreviewPdfActivity::class.java.name, launched.captured.component?.className)
-                    assertEquals(uri, launched.captured.data)
-                    assertEquals(file.fileName, launched.captured.getStringExtra(PreviewPdfActivity.EXTRA_TITLE))
-                    assertFalse(launched.captured.action == Intent.ACTION_CHOOSER)
-                }
+                activity.openOCFile(file)
+                assertEquals(PreviewPdfActivity::class.java.name, launched.captured.component?.className)
+                assertEquals(uri, launched.captured.data)
+                assertEquals(file.fileName, launched.captured.getStringExtra(PreviewPdfActivity.EXTRA_TITLE))
+                assertFalse(launched.captured.action == Intent.ACTION_CHOOSER)
+
+                // Explicit Open with must still offer external apps for PDFs.
+                activity.openOCFile(file, openExternally = true)
+                assertEquals(Intent.ACTION_CHOOSER, launched.captured.action)
+                val external = launched.captured.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                assertEquals(Intent.ACTION_VIEW, external?.action)
+                assertNull(external?.component)
+                assertEquals(uri, external?.data)
+
+                FileOperationsHelper(activity).openFile(file)
+                assertEquals(Intent.ACTION_CHOOSER, launched.captured.action)
             }
-            verify(exactly = 6) { activity.startActivity(any()) }
+            verify(exactly = 9) { activity.startActivity(any()) }
         } finally {
             unmockkObject(UriUtilsKt)
         }
