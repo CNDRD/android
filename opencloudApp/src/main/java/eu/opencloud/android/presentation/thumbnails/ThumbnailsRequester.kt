@@ -236,6 +236,9 @@ object ThumbnailsRequester : KoinComponent {
             .apply { if (preferencesProvider.getBoolean("enable_logging", false)) logger(DebugLogger()) }
             .memoryCache { sharedMemoryCache }
             .diskCache { sharedDiskCache }
+            // A sync can replace an original at the same path. Refresh its decoded
+            // thumbnail when the local file changes instead of reusing the old bitmap.
+            .addLastModifiedToFileCacheKey(true)
             .respectCacheHeaders(false)
             .build()
     }
