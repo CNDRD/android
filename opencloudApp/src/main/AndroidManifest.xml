@@ -155,6 +155,11 @@
             android:label="@string/image_preview_label"
             android:theme="@style/Theme.openCloud.Overlay" />
 
+        <activity
+            android:name=".ui.preview.PreviewPdfActivity"
+            android:exported="false"
+            android:theme="@style/Theme.openCloud.Toolbar" />
+
         <service
             android:name=".presentation.authentication.AccountAuthenticatorService"
             android:exported="true">

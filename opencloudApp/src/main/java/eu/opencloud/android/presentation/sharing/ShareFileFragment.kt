@@ -241,7 +241,7 @@ class ShareFileFragment : Fragment(), ShareUserListAdapter.ShareUserAdapterListe
         )
         if (file!!.isImage) {
             binding.shareFileIcon.load(
-                ThumbnailsRequester.getPreviewUriForFile(file!!, account!!),
+                ThumbnailsRequester.getThumbnailData(file!!, account!!),
                 ThumbnailsRequester.getContentAddressedImageLoader(account!!)
             ) {
                 placeholder(MimetypeIconUtil.getFileTypeIconId(file!!.mimeType, file!!.fileName))

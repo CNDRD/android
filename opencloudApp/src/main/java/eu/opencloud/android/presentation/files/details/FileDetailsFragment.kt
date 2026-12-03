@@ -287,7 +287,7 @@ class FileDetailsFragment : FileFragment() {
                     Timber.d("%s : File must be downloaded before opening it", safeFile.file.remotePath)
                     fileDetailsViewModel.updateActionInDetailsView(SYNC_AND_OPEN_WITH)
                 } else { // Already downloaded -> Open it
-                    requireActivity().openOCFile(safeFile.file)
+                    requireActivity().openOCFile(safeFile.file, openExternally = true)
                     fileOperationsViewModel.setLastUsageFile(safeFile.file)
                 }
                 true
@@ -432,7 +432,7 @@ class FileDetailsFragment : FileFragment() {
             }
             if (ocFile.isImage) {
                 imageView.load(
-                    ThumbnailsRequester.getPreviewUriForFile(
+                    ThumbnailsRequester.getThumbnailData(
                         OCFileWithSyncInfo(ocFile, null),
                         fileDetailsViewModel.getAccount(),
                         1024,
@@ -521,7 +521,7 @@ class FileDetailsFragment : FileFragment() {
                 }
 
                 SYNC_AND_OPEN_WITH -> {
-                    requireActivity().openOCFile(safeFile.file)
+                    requireActivity().openOCFile(safeFile.file, openExternally = true)
                     fileDetailsViewModel.updateActionInDetailsView(NONE)
                 }
 
