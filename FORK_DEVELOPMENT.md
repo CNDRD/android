@@ -62,3 +62,12 @@ Inside a Space, the top-right overflow menu offers “Share with users”; Space
 Validate the signed feature APK on a server: share a project Space, share one nested folder without granting the whole Space, choose a viewer/editor role, confirm access using the recipient account, test a user without sharing rights and a failed connection. Check duplicate folder names in two Spaces and rotation during a request. Permission revocation/editing in this new dialog is not implemented.
 
 The browser controls keep sorting on the left and density/view controls together on the right of the same row. Sharing errors distinguish HTTP authorization, validation, missing endpoints and server errors. A successful grant followed by a failed recipient refresh is shown as a successful grant with a refresh notice.
+
+
+## Persistent image previews
+
+Downloaded images (both the green downloaded marker and “available offline”) use the local original for thumbnails in the file browser, details, sharing, removal and file picker. An unreadable, missing or directory storage path falls back to the server preview; non-image files keep server-generated thumbnails.
+
+Server previews now use a shared 512 MiB LRU cache in Android's private no-backup directory. There is no time expiry for content-addressed previews. Android's disposable cache cleanup cannot evict this directory; the app still evicts the least recently used previews at the size limit. Existing Coil cache data is moved on first use when possible. Failed migration starts a fresh cache. Changed file etags continue to change preview URLs, preventing reuse of previews for an old server version. Clearing app data or uninstalling removes the persistent previews.
+
+The signed feature workflow runs `eu.opencloud.android.presentation.thumbnails.*`, including local/offline source selection, missing local file fallback, and cache migration/restart regressions. Phone verification: browse downloaded photos with airplane mode enabled, clear Android's app cache and repeat, then browse remote-only photos online, force-stop/reopen offline and confirm their previously fetched previews remain. Confirm an edited server image refreshes after folder sync.

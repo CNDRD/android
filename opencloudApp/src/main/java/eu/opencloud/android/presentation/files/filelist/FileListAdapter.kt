@@ -301,7 +301,7 @@ class FileListAdapter(
 
                 if (file.hasPreview || file.isImage) {
                     account?.let { acc ->
-                        fileIcon.load(ThumbnailsRequester.getPreviewUriForFile(fileWithSyncInfo, acc),
+                        fileIcon.load(ThumbnailsRequester.getThumbnailData(fileWithSyncInfo, acc),
                             ThumbnailsRequester.getContentAddressedImageLoader(acc)) {
                             placeholder(MimetypeIconUtil.getFileTypeIconId(file.mimeType, file.fileName))
                             error(MimetypeIconUtil.getFileTypeIconId(file.mimeType, file.fileName))

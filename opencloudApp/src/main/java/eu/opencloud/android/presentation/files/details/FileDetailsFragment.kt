@@ -432,7 +432,7 @@ class FileDetailsFragment : FileFragment() {
             }
             if (ocFile.isImage) {
                 imageView.load(
-                    ThumbnailsRequester.getPreviewUriForFile(
+                    ThumbnailsRequester.getThumbnailData(
                         OCFileWithSyncInfo(ocFile, null),
                         fileDetailsViewModel.getAccount(),
                         1024,

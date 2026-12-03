@@ -49,6 +49,7 @@ import okhttp3.Response
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -60,7 +61,7 @@ object ThumbnailsRequester : KoinComponent {
     private const val SPACE_SPECIAL_PREVIEW_URI = "%s?scalingup=0&a=1&x=%d&y=%d&c=%s&preview=1"
     private const val FILE_PREVIEW_URI = "%s%s?x=%d&y=%d&c=%s&preview=1"
 
-    private const val THUMBNAIL_DISK_CACHE_SIZE: Long = 1024 * 1024 * 100 // 100MB
+    private const val THUMBNAIL_DISK_CACHE_SIZE: Long = 512L * 1024 * 1024 // 512MB, shared by all accounts
     private const val AVATAR_HTTP_CACHE_SIZE: Long = 10L * 1024 * 1024 // 10MB
 
     private val thumbnailImageLoaders = ConcurrentHashMap<String, ImageLoader>()
@@ -69,7 +70,7 @@ object ThumbnailsRequester : KoinComponent {
 
     private val sharedDiskCache: DiskCache by lazy {
         DiskCache.Builder()
-            .directory(appContext.cacheDir.resolve("thumbnails_coil_cache"))
+            .directory(thumbnailCacheDirectory(appContext.cacheDir, appContext.noBackupFilesDir))
             .maxSizeBytes(THUMBNAIL_DISK_CACHE_SIZE)
             .build()
     }
@@ -97,6 +98,34 @@ object ThumbnailsRequester : KoinComponent {
         // ?u= disambiguates the Coil cache key per account; without it two accounts
         // on the same server share the same URL and collide in the shared disk/memory cache.
         return "$baseUrl/graph/v1.0/me/photo/\$value?u=${account.name.hashCode().toString(16)}"
+    }
+
+    /** Use the downloaded original for previews, including files kept available offline. */
+    fun getThumbnailData(file: OCFile, account: Account, etag: String? = null, width: Int = 1024, height: Int = 1024): Any =
+        selectThumbnailData(file) { getPreviewUriForFile(file, account, etag, width, height) }
+
+    fun getThumbnailData(fileWithSyncInfo: OCFileWithSyncInfo, account: Account, width: Int = 1024, height: Int = 1024): Any =
+        selectThumbnailData(fileWithSyncInfo.file) { getPreviewUriForFile(fileWithSyncInfo, account, width, height) }
+
+    @VisibleForTesting
+    internal fun selectThumbnailData(file: OCFile, remotePreview: () -> String): Any {
+        val localImage = file.storagePath?.takeIf { file.isImage && it.isNotBlank() }?.let(::File)
+        return localImage?.takeIf { it.isFile && it.canRead() } ?: remotePreview()
+    }
+
+    @VisibleForTesting
+    internal fun thumbnailCacheDirectory(cacheDir: File, noBackupFilesDir: File): File {
+        // Previews are useful offline data, not disposable temporary files. Keep them out
+        // of Android's cache eviction and cloud backups, with a bounded LRU disk cache.
+        val directory = noBackupFilesDir.resolve("thumbnails_coil_cache")
+        val legacyDirectory = cacheDir.resolve("thumbnails_coil_cache")
+        if (!directory.exists() && legacyDirectory.exists()) {
+            // Preserve previews already fetched before this upgrade when possible.
+            if (!legacyDirectory.renameTo(directory)) {
+                Timber.w("Could not move the old thumbnail cache; starting a new cache")
+            }
+        }
+        return directory
     }
 
     fun getPreviewUriForFile(file: OCFile, account: Account, etag: String? = null, width: Int = 1024, height: Int = 1024): String =

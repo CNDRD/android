@@ -19,6 +19,7 @@
 package eu.opencloud.android.presentation.thumbnails
 
 import android.net.Uri
+import eu.opencloud.android.domain.availableoffline.model.AvailableOfflineStatus
 import eu.opencloud.android.domain.files.model.OCFile
 import io.mockk.every
 import io.mockk.mockkStatic
@@ -26,9 +27,79 @@ import io.mockk.unmockkStatic
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import org.junit.Test
 
 class ThumbnailsRequesterTest {
+
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
+    @Test
+    fun `downloaded and offline images use the local original without requesting a server preview`() {
+        val image = temporaryFolder.newFile("photo.jpg")
+        for (offline in listOf(null, AvailableOfflineStatus.AVAILABLE_OFFLINE, AvailableOfflineStatus.AVAILABLE_OFFLINE_PARENT)) {
+            val file = file("remote-etag", "local-etag").copy(storagePath = image.path, availableOfflineStatus = offline)
+            val data = ThumbnailsRequester.selectThumbnailData(file) {
+                error("A local image must not request a server preview")
+            }
+            assertEquals(image, data)
+        }
+    }
+
+    @Test
+    fun `missing local images fall back to the remote preview including stale offline flags`() {
+        val missing = temporaryFolder.root.resolve("missing.jpg")
+        for (path in listOf(null, "", " ", missing.path, temporaryFolder.root.path)) {
+            val file = file("remote-etag", "local-etag").copy(storagePath = path, availableOfflineStatus = AvailableOfflineStatus.AVAILABLE_OFFLINE)
+            assertEquals("remote-preview", ThumbnailsRequester.selectThumbnailData(file) { "remote-preview" })
+        }
+    }
+
+    @Test
+    fun `removing a downloaded image restores server preview selection`() {
+        val image = temporaryFolder.newFile("removed.jpg")
+        val file = file("remote-etag", "local-etag").copy(storagePath = image.path)
+        assertEquals(image, ThumbnailsRequester.selectThumbnailData(file) { "remote-preview" })
+        check(image.delete())
+        assertEquals("remote-preview", ThumbnailsRequester.selectThumbnailData(file) { "remote-preview" })
+    }
+
+    @Test
+    fun `downloaded non images still use server generated thumbnails`() {
+        val video = temporaryFolder.newFile("video.mp4")
+        val file = file("remote-etag", "local-etag").copy(storagePath = video.path, mimeType = "video/mp4")
+        assertEquals("remote-preview", ThumbnailsRequester.selectThumbnailData(file) { "remote-preview" })
+    }
+
+    @Test
+    fun `existing previews survive migration restarts and disposable cache cleanup`() {
+        val cache = temporaryFolder.newFolder("cache")
+        val persistent = temporaryFolder.newFolder("no_backup")
+        val legacy = cache.resolve("thumbnails_coil_cache").apply { mkdirs() }
+        legacy.resolve("preview").writeText("cached image")
+
+        val migrated = ThumbnailsRequester.thumbnailCacheDirectory(cache, persistent)
+        assertEquals(persistent.resolve("thumbnails_coil_cache"), migrated)
+        assertEquals("cached image", migrated.resolve("preview").readText())
+        cache.deleteRecursively()
+        assertEquals(migrated, ThumbnailsRequester.thumbnailCacheDirectory(cache, persistent))
+        assertEquals("cached image", migrated.resolve("preview").readText())
+    }
+
+    @Test
+    fun `migration never overwrites an existing persistent cache`() {
+        val cache = temporaryFolder.newFolder("cache")
+        val persistent = temporaryFolder.newFolder("no_backup")
+        cache.resolve("thumbnails_coil_cache").apply { mkdirs() }.resolve("preview").writeText("old")
+        val current = persistent.resolve("thumbnails_coil_cache").apply { mkdirs() }
+        current.resolve("preview").writeText("current")
+
+        assertEquals(current, ThumbnailsRequester.thumbnailCacheDirectory(cache, persistent))
+        assertEquals("current", current.resolve("preview").readText())
+    }
+
 
     @Before
     fun setUp() {

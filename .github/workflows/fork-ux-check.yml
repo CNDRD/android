@@ -58,7 +58,7 @@ jobs:
           PYTHON
       - name: Test startup layout and upload feedback
         if: matrix.source == 'feature'
-        run: ./gradlew :opencloudApp:testQaDebugUnitTest --tests 'eu.opencloud.android.presentation.transfers.UploadFeedbackTrackerTest' --tests 'eu.opencloud.android.presentation.startup.*' --tests 'eu.opencloud.android.presentation.material3.Material3BrowserTest' --tests 'eu.opencloud.android.ui.preview.*'
+        run: ./gradlew :opencloudApp:testQaDebugUnitTest --tests 'eu.opencloud.android.presentation.transfers.UploadFeedbackTrackerTest' --tests 'eu.opencloud.android.presentation.startup.*' --tests 'eu.opencloud.android.presentation.material3.Material3BrowserTest' --tests 'eu.opencloud.android.ui.preview.*' --tests 'eu.opencloud.android.presentation.thumbnails.*'
       - name: Test internal Space sharing requests
         if: matrix.source == 'feature'
         run: ./gradlew :opencloudComLibrary:testDebugUnitTest --tests '*SpaceSharingOperationTest'

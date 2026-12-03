@@ -721,7 +721,7 @@ class MainFileListFragment : Fragment(),
                 val thumbnailBottomSheet = fileOptionsBottomSheetSingleFile.findViewById<ImageView>(R.id.thumbnail_bottom_sheet)
                 val account = AccountUtils.getCurrentOpenCloudAccount(requireContext())
                 thumbnailBottomSheet.load(
-                    ThumbnailsRequester.getPreviewUriForFile(file, account),
+                    ThumbnailsRequester.getThumbnailData(file, account),
                     ThumbnailsRequester.getContentAddressedImageLoader(account)
                 ) {
                     placeholder(MimetypeIconUtil.getFileTypeIconId(file.mimeType, file.fileName))
