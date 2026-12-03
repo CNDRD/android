@@ -66,7 +66,7 @@ The browser controls keep sorting on the left and density/view controls together
 
 ## Persistent image previews
 
-Downloaded images (both the green downloaded marker and “available offline”) use the local original for thumbnails in the file browser, details, sharing, removal and file picker. An unreadable, missing or directory storage path falls back to the server preview; non-image files keep server-generated thumbnails.
+Downloaded images (both the green downloaded marker and “available offline”) use the local original for thumbnails in the file browser, details, sharing, removal and file picker. An unreadable, missing or directory storage path falls back to the server preview; non-image files and originals requiring a server renderer (SVG, TIFF, RAW) keep server-generated thumbnails.
 
 Server previews now use a shared 512 MiB LRU cache in Android's private no-backup directory. There is no time expiry for content-addressed previews. Android's disposable cache cleanup cannot evict this directory; the app still evicts the least recently used previews at the size limit. Existing Coil cache data is moved on first use when possible. Failed migration starts a fresh cache. Changed file etags continue to change preview URLs, preventing reuse of previews for an old server version. Clearing app data or uninstalling removes the persistent previews.
 

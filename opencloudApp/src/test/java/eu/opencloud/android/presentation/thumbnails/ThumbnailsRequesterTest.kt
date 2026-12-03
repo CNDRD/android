@@ -28,8 +28,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
-import org.junit.rules.TemporaryFolder
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class ThumbnailsRequesterTest {
 
@@ -100,6 +100,14 @@ class ThumbnailsRequesterTest {
         assertEquals("current", current.resolve("preview").readText())
     }
 
+    @Test
+    fun `originals that need a server renderer keep their remote preview`() {
+        val image = temporaryFolder.newFile("original")
+        for (mimeType in listOf("image/svg+xml", "image/tiff", "image/x-adobe-dng")) {
+            val file = file("remote-etag", "local-etag").copy(storagePath = image.path, mimeType = mimeType)
+            assertEquals("remote-preview", ThumbnailsRequester.selectThumbnailData(file) { "remote-preview" })
+        }
+    }
 
     @Before
     fun setUp() {

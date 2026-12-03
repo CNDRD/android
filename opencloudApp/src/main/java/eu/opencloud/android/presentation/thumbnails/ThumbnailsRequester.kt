@@ -64,6 +64,13 @@ object ThumbnailsRequester : KoinComponent {
     private const val THUMBNAIL_DISK_CACHE_SIZE: Long = 512L * 1024 * 1024 // 512MB, shared by all accounts
     private const val AVATAR_HTTP_CACHE_SIZE: Long = 10L * 1024 * 1024 // 10MB
 
+    // Coil's built-in bitmap decoder can read these originals. Formats such as SVG,
+    // TIFF and camera RAW still need a server-rendered preview.
+    private val localImageMimeTypes = setOf(
+        "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif",
+        "image/bmp", "image/x-ms-bmp", "image/heif", "image/heic", "image/avif"
+    )
+
     private val thumbnailImageLoaders = ConcurrentHashMap<String, ImageLoader>()
     private val avatarImageLoaders = ConcurrentHashMap<String, ImageLoader>()
     private val accountBaseUrls = ConcurrentHashMap<String, String>()
@@ -109,7 +116,7 @@ object ThumbnailsRequester : KoinComponent {
 
     @VisibleForTesting
     internal fun selectThumbnailData(file: OCFile, remotePreview: () -> String): Any {
-        val localImage = file.storagePath?.takeIf { file.isImage && it.isNotBlank() }?.let(::File)
+        val localImage = file.storagePath?.takeIf { file.mimeType.lowercase(Locale.ROOT) in localImageMimeTypes && it.isNotBlank() }?.let(::File)
         return localImage?.takeIf { it.isFile && it.canRead() } ?: remotePreview()
     }
 
