@@ -126,11 +126,9 @@ object ThumbnailsRequester : KoinComponent {
         // of Android's cache eviction and cloud backups, with a bounded LRU disk cache.
         val directory = noBackupFilesDir.resolve("thumbnails_coil_cache")
         val legacyDirectory = cacheDir.resolve("thumbnails_coil_cache")
-        if (!directory.exists() && legacyDirectory.exists()) {
-            // Preserve previews already fetched before this upgrade when possible.
-            if (!legacyDirectory.renameTo(directory)) {
-                Timber.w("Could not move the old thumbnail cache; starting a new cache")
-            }
+        // Preserve previews already fetched before this upgrade when possible.
+        if (!directory.exists() && legacyDirectory.exists() && !legacyDirectory.renameTo(directory)) {
+            Timber.w("Could not move the old thumbnail cache; starting a new cache")
         }
         return directory
     }
