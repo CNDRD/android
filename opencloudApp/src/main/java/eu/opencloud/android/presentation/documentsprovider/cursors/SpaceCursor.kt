@@ -40,7 +40,8 @@ class SpaceCursor(projection: Array<String>?) : MatrixCursor(projection ?: DEFAU
     }
 
     fun addSpace(space: OCSpace, rootFolder: OCFile, context: Context?) {
-        val flags = if (rootFolder.hasAddFilePermission && rootFolder.hasAddSubdirectoriesPermission) {
+        // Vault spaces are encrypted by the web vault app, so nothing can be created in them
+        val flags = if (!space.isVault && rootFolder.hasAddFilePermission && rootFolder.hasAddSubdirectoriesPermission) {
             Document.FLAG_DIR_SUPPORTS_CREATE
         } else {
             0
@@ -55,6 +56,16 @@ class SpaceCursor(projection: Array<String>?) : MatrixCursor(projection ?: DEFAU
             .add(Document.COLUMN_SIZE, space.quota?.used)
             .add(Document.COLUMN_FLAGS, flags)
             .add(Document.COLUMN_ICON, R.drawable.ic_spaces)
+            .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
+    }
+
+    fun addSharesRoot(sharesRootFolder: OCFile, context: Context?) {
+        newRow()
+            .add(Document.COLUMN_DOCUMENT_ID, sharesRootFolder.id)
+            .add(Document.COLUMN_DISPLAY_NAME, context?.getString(R.string.bottom_nav_shares))
+            .add(Document.COLUMN_LAST_MODIFIED, sharesRootFolder.modificationTimestamp)
+            .add(Document.COLUMN_FLAGS, 0)
+            .add(Document.COLUMN_ICON, R.drawable.ic_shared_via_users)
             .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
     }
 

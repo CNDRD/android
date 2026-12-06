@@ -87,6 +87,7 @@ import eu.opencloud.android.extensions.isDownloadPending
 import eu.opencloud.android.extensions.manageOptionLockSelected
 import eu.opencloud.android.extensions.observeWorkerTillItFinishes
 import eu.opencloud.android.extensions.openOCFile
+import eu.opencloud.android.extensions.openVaultInBrowser
 import eu.opencloud.android.extensions.parseError
 import eu.opencloud.android.extensions.sendDownloadedFilesByShareSheet
 import eu.opencloud.android.extensions.SNACKBAR_DURATION_ERROR_MS
@@ -579,6 +580,7 @@ class FileDisplayActivity : FileActivity(),
         transaction.replace(R.id.right_fragment_container, fragment, TAG_SECOND_FRAGMENT)
         transaction.commitNow()
         updateFragmentsVisibility(true)
+        mainFileListFragment?.collapseFab()
     }
 
     private fun showBottomNavBar(show: Boolean) {
@@ -654,7 +656,7 @@ class FileDisplayActivity : FileActivity(),
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> {
-                onBackPressed()
+                onBackPressedDispatcher.onBackPressed()
             }
         }
 
@@ -907,14 +909,9 @@ class FileDisplayActivity : FileActivity(),
          *    2. close FAB if open (only if drawer isn't open)
          *    3. navigate up (only if drawer and FAB aren't open)
          */
-        if (isDrawerOpen() && isFabOpen) {
-            // close drawer first
+        if (isDrawerOpen()) {
             closeDrawer()
-        } else if (isDrawerOpen() && !isFabOpen) {
-            // close drawer
-            closeDrawer()
-        } else if (!isDrawerOpen() && isFabOpen) {
-            // close fab
+        } else if (isFabOpen) {
             mainFileListFragment?.collapseFab()
         } else {
             // Every single menu is collapsed. We can navigate up.
@@ -931,7 +928,7 @@ class FileDisplayActivity : FileActivity(),
                 val currentDirDisplayed = mainFileListFragment?.getCurrentFile()
                 // If current file is null (we are in the spaces list, for example), close the app
                 if (currentDirDisplayed == null) {
-                    finish()
+                    moveTaskToBack(true)
                     return
                 }
                 // If current file is root folder
@@ -943,7 +940,7 @@ class FileDisplayActivity : FileActivity(),
                     }
                     // If current space is not a project space (personal or shares) or it is null ("Files" in oC10), close the app
                     else {
-                        finish()
+                        moveTaskToBack(true)
                         return
                     }
                 } else {
@@ -2262,6 +2259,11 @@ class FileDisplayActivity : FileActivity(),
     }
 
     private fun manageItem(file: OCFile) {
+        if (file.isVault) {
+            // Vault folders are encrypted by the web vault app, so they are opened in the browser instead of being listed
+            openVaultInBrowser(file.privateLink)
+            return
+        }
         setFile(file)
         account = eu.opencloud.android.presentation.authentication.AccountUtils.getOpenCloudAccountByName(this, file.owner)
 
