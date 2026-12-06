@@ -13,7 +13,74 @@ permissions:
   contents: read
 
 jobs:
+
+  check_opencloud_access:
+    name: Check OpenCloud upload access
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare and Space authentication
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          OPENCLOUD_USERNAME: ${{ secrets.OPENCLOUD_USERNAME }}
+          OPENCLOUD_APP_TOKEN: ${{ secrets.OPENCLOUD_APP_TOKEN }}
+        run: |
+          python3 - <<'PYTHON'
+          import base64
+          import os
+          import urllib.error
+          import urllib.request
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          keys = ("CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET",
+                  "OPENCLOUD_USERNAME", "OPENCLOUD_APP_TOKEN")
+          missing = [key for key in keys if not os.environ.get(key)]
+          if missing:
+              raise SystemExit("Missing repository secrets: " + ", ".join(missing))
+          credentials = (os.environ["OPENCLOUD_USERNAME"] + ":" +
+                         os.environ["OPENCLOUD_APP_TOKEN"]).encode()
+          headers = {
+              "CF-Access-Client-Id": os.environ["CF_ACCESS_CLIENT_ID"],
+              "CF-Access-Client-Secret": os.environ["CF_ACCESS_CLIENT_SECRET"],
+              "Authorization": "Basic " + base64.b64encode(credentials).decode(),
+              "Depth": "0",
+          }
+          url = ("https://oc.mikulec.xyz/dav/spaces/"
+                 "8f3259a2-c937-4255-ac29-ab48ef6ca536$50170607-09f3-4c2b-8548-4656f987356d/")
+          try:
+              with urllib.request.build_opener(NoRedirect).open(
+                  urllib.request.Request(url, method="PROPFIND", headers=headers),
+                  timeout=60,
+              ) as response:
+                  if response.status != 207:
+                      raise SystemExit("Expected a WebDAV 207 response.")
+                  print("Cloudflare service authentication and OpenCloud Space access verified.")
+          except urllib.error.HTTPError as error:
+              status = error.code
+              body = error.read(65536).decode("utf-8", errors="replace").lower()
+              print(f"Space authentication returned HTTP {status}.")
+              print("Response type: " + error.headers.get_content_type())
+              print("Cloudflare challenge: " + str(error.headers.get("cf-mitigated") == "challenge"))
+              if error.headers.get("cf-mitigated") == "challenge":
+                  print("Cloudflare WAF/browser challenge blocked the automated client.")
+              elif "cloudflare access" in body or "cdn-cgi/access" in body:
+                  print("Cloudflare Access rejected the service token; check the application's Service Auth policy.")
+              elif "error code: 1010" in body or "error code: 1020" in body:
+                  print("A Cloudflare security rule blocked the request.")
+              elif "xml" in error.headers.get_content_type() or "sabredav" in body:
+                  print("OpenCloud/WebDAV rejected the request after passing Cloudflare.")
+              else:
+                  print("The response did not identify which authentication layer rejected the request.")
+              # Only fixed diagnostic labels are logged, never response bodies or credentials.
+              error.close()
+              raise SystemExit(1) from None
+          PYTHON
+
   build:
+    needs: check_opencloud_access
     name: ${{ matrix.source }} APK
     runs-on: ubuntu-latest
     strategy:
