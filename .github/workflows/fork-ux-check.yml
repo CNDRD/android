@@ -4,6 +4,11 @@ on:
   push:
     branches: [feature/upload-feedback-grid-density]
 
+# Keep publication order consistent when several changes are pushed together.
+concurrency:
+  group: family-apk-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -76,3 +81,124 @@ jobs:
       - name: Remove temporary private keystore
         if: always() && matrix.source == 'feature'
         run: rm -f "$RUNNER_TEMP/opencloud-personal-signing.p12"
+
+  publish_opencloud:
+    name: Publish family APK to OpenCloud
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified personal APK
+        uses: actions/download-artifact@v4
+        with:
+          name: opencloud-feature-qa-debug
+          path: family-apk
+      - name: Upload APKs and verify downloaded checksums
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          OPENCLOUD_USERNAME: ${{ secrets.OPENCLOUD_USERNAME }}
+          OPENCLOUD_APP_TOKEN: ${{ secrets.OPENCLOUD_APP_TOKEN }}
+        run: |
+          python3 - <<'PYTHON'
+          import base64
+          from datetime import datetime, timezone
+          import hashlib
+          import os
+          from pathlib import Path
+          import time
+          import urllib.error
+          import urllib.request
+
+          required = (
+              "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET",
+              "OPENCLOUD_USERNAME", "OPENCLOUD_APP_TOKEN",
+          )
+          missing = [key for key in required if not os.environ.get(key)]
+          if missing:
+              raise SystemExit("Missing repository secrets: " + ", ".join(missing))
+
+          # Never forward credentials to a login page or another host.
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          opener = urllib.request.build_opener(NoRedirect)
+          credentials = (
+              os.environ["OPENCLOUD_USERNAME"] + ":" + os.environ["OPENCLOUD_APP_TOKEN"]
+          ).encode()
+          headers = {
+              "CF-Access-Client-Id": os.environ["CF_ACCESS_CLIENT_ID"],
+              "CF-Access-Client-Secret": os.environ["CF_ACCESS_CLIENT_SECRET"],
+              "Authorization": "Basic " + base64.b64encode(credentials).decode(),
+          }
+          root = (
+              "https://oc.mikulec.xyz/dav/spaces/"
+              "8f3259a2-c937-4255-ac29-ab48ef6ca536$50170607-09f3-4c2b-8548-4656f987356d/"
+          )
+
+          def request(method, name="", data=None, extra_headers=None):
+              req = urllib.request.Request(
+                  root + name, data=data, method=method,
+                  headers={**headers, **(extra_headers or {})},
+              )
+              for attempt in range(3):
+                  try:
+                      return opener.open(req, timeout=300)
+                  except urllib.error.HTTPError as error:
+                      status = error.code
+                      error.close()
+                      if status not in (429, 500, 502, 503, 504) or attempt == 2:
+                          hint = {
+                              302: "Cloudflare login redirect: check the Service Auth policy.",
+                              401: "Check Cloudflare credentials and the OpenCloud app token.",
+                              403: "Check the Access policy and Space write permissions.",
+                              404: "Check the Space WebDAV URL.",
+                              413: "The APK exceeds the proxy upload size limit.",
+                          }.get(status, "Check Cloudflare and OpenCloud configuration.")
+                          raise SystemExit(f"{method} failed (HTTP {status}). {hint}") from None
+                  except (urllib.error.URLError, TimeoutError, OSError):
+                      if attempt == 2:
+                          raise SystemExit(f"{method} failed: network connection error.") from None
+                  time.sleep(5 * (attempt + 1))
+
+          # Confirm access before uploading any APK.
+          with request("PROPFIND", extra_headers={"Depth": "0"}) as response:
+              if response.status != 207:
+                  raise SystemExit("Space lookup did not return a WebDAV response.")
+
+          apks = list(Path("family-apk").rglob("*.apk"))
+          if len(apks) != 1:
+              raise SystemExit("Expected exactly one verified personal APK.")
+          payload = apks[0].read_bytes()
+          digest = hashlib.sha256(payload).hexdigest()
+          stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+          revision = os.environ["GITHUB_SHA"][:7]
+          number = os.environ["GITHUB_RUN_NUMBER"]
+          attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+          archive = f"OpenCloud-{stamp}-{revision}-{number}-{attempt}.apk"
+
+          for name in (archive, "OpenCloud-latest.apk"):
+              with request("PUT", name, payload, {
+                  "Content-Type": "application/vnd.android.package-archive",
+              }) as response:
+                  if response.status not in (200, 201, 204):
+                      raise SystemExit("Unexpected upload response.")
+              with request("GET", name) as response:
+                  if response.status != 200:
+                      raise SystemExit("Unexpected download verification response.")
+                  downloaded = hashlib.sha256()
+                  while chunk := response.read(1024 * 1024):
+                      downloaded.update(chunk)
+              if downloaded.hexdigest() != digest:
+                  raise SystemExit(f"Checksum verification failed for {name}.")
+              print(f"Uploaded and SHA-256 verified: {name}")
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(
+                  "### Family APK published\n\n"
+                  f"- Latest: **OpenCloud-latest.apk**\n"
+                  f"- Archive: **{archive}**\n"
+                  f"- SHA-256: `{digest}`\n"
+                  "- Both uploaded APKs were downloaded and checksum verified.\n"
+              )
+          PYTHON
