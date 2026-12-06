@@ -2,7 +2,7 @@ name: Fork UX APK and tests
 
 on:
   push:
-    branches: [feature/upload-feedback-grid-density]
+    branches: [main]
 
 # Keep publication order consistent when several changes are pushed together.
 concurrency:
