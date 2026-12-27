@@ -73,6 +73,21 @@ class LogInterceptorTest {
     }
 
     @Test
+    fun longAndTruncatedTokensStayRedacted() {
+        val token = "dummy".repeat(4096)
+        val prefix = """{"access_token":"$token"""
+        listOf(prefix, prefix + "\"}").forEach {
+            assertEquals("""{"access_token":"[redacted]"""", LogInterceptor.redactBody(it, JSON_MEDIA_TYPE).removeSuffix("}"))
+        }
+    }
+
+    @Test
+    fun lowercaseAuthorizationIsRedacted() {
+        val log = executeTokenRequest("authorization")
+        assertFalse(log.contains(CLIENT_AUTH))
+    }
+
+    @Test
     fun tokenRequestSecretsAreRedacted() {
         val log = executeTokenRequest()
 
@@ -158,7 +173,7 @@ class LogInterceptorTest {
     }
 
     /** @return everything logged for a refresh token request */
-    private fun executeTokenRequest(): String {
+    private fun executeTokenRequest(authHeader: String = "Authorization"): String {
         server.enqueue(
             MockResponse()
                 .setHeader("Content-Type", "application/json")
@@ -172,7 +187,7 @@ class LogInterceptorTest {
         server.start()
         val request = Request.Builder()
             .url(server.url("/token"))
-            .header("Authorization", "Basic $CLIENT_AUTH")
+            .header(authHeader, "Basic $CLIENT_AUTH")
             .header("Cookie", "session=$SESSION_COOKIE")
             .post(
                 FormBody.Builder()

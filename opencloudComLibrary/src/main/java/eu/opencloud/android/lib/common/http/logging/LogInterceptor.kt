@@ -86,17 +86,13 @@ class LogInterceptor : Interceptor {
     }
 
     private fun logHeaders(headers: Headers): Map<String, String> {
-        val auxHeaders = headers.toMap().toMutableMap()
-        if (auxHeaders.contains(AUTHORIZATION_HEADER)) {
-            val authHeaderList = auxHeaders[AUTHORIZATION_HEADER]!!.split(" ")
-            val authType = authHeaderList[0]
-            val authInfo = if (redactSecrets) REDACTED else authHeaderList[1]
-            auxHeaders[AUTHORIZATION_HEADER] = "$authType $authInfo"
-        }
-        return if (redactSecrets) {
-            auxHeaders.mapValues { (name, value) -> if (name.isCookieHeader()) REDACTED else value }
-        } else {
-            auxHeaders
+        if (!redactSecrets) return headers.toMap()
+        return headers.toMap().mapValues { (name, value) ->
+            when {
+                name.equals(AUTHORIZATION_HEADER, ignoreCase = true) -> REDACTED
+                name.isCookieHeader() -> REDACTED
+                else -> value
+            }
         }
     }
 
@@ -207,7 +203,7 @@ class LogInterceptor : Interceptor {
 
         /** Token and client registration responses, link passwords */
         private val SECRET_JSON_FIELDS_REGEX = Regex(
-            "(\"(?:access_token|refresh_token|id_token|client_secret|password)\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\""
+            "(\"(?:access_token|refresh_token|id_token|client_secret|password)\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*+\"?"
         )
 
         /** Token requests and link shares. The authorization code and the PKCE verifier are only sent here */
