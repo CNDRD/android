@@ -279,7 +279,7 @@ object ThumbnailsRequester : KoinComponent {
                     .body(okhttp3.ResponseBody.create(null, ""))
                     .build()
             }
-            val credentials = openCloudClient.credentials
+            val credentials = openCloudClient.credentials?.takeIf { !it.headerAuth.isNullOrBlank() }
                 ?: return Response.Builder()
                     .request(chain.request())
                     .protocol(okhttp3.Protocol.HTTP_1_1)
