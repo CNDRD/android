@@ -62,6 +62,17 @@ class LogInterceptorTest {
     }
 
     @Test
+    fun repeatedFormSecretsAndNestedJsonPasswordsAreMasked() {
+        val form = "password=dummy%26one&code=dummy-two&password=dummy-three"
+        val json = """{"link":{"password":"dummy-four"},"refresh_token":"dummy-five"}"""
+        assertEquals("password=[redacted]&code=[redacted]&password=[redacted]", LogInterceptor.redactBody(form, FORM_MEDIA_TYPE))
+        assertEquals(
+            """{"link":{"password":"[redacted]"},"refresh_token":"[redacted]"}""",
+            LogInterceptor.redactBody(json, JSON_MEDIA_TYPE)
+        )
+    }
+
+    @Test
     fun tokenRequestSecretsAreRedacted() {
         val log = executeTokenRequest()
 

@@ -48,7 +48,7 @@ public class OpenCloudBearerCredentials implements OpenCloudCredentials {
 
     @Override
     public String getHeaderAuth() {
-        return HttpConstants.BEARER_AUTHORIZATION_KEY + mAccessToken;
+        return mAccessToken.trim().isEmpty() ? "" : HttpConstants.BEARER_AUTHORIZATION_KEY + mAccessToken;
     }
 
     @Override

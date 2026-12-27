@@ -18,6 +18,14 @@
 
 package eu.opencloud.android.presentation.authentication
 
+import android.accounts.Account
+import android.accounts.AccountManager
+import android.accounts.NetworkErrorException
+import eu.opencloud.android.data.authentication.KEY_OAUTH2_REFRESH_TOKEN
+import eu.opencloud.android.domain.authentication.oauth.model.TokenResponse
+import io.mockk.mockk
+import io.mockk.verifySequence
+import org.junit.Assert.assertThrows
 import eu.opencloud.android.domain.exceptions.NoConnectionWithServerException
 import eu.opencloud.android.domain.exceptions.OAuth2ErrorAccessDeniedException
 import eu.opencloud.android.domain.exceptions.OAuth2ErrorException
@@ -35,6 +43,33 @@ import org.junit.Test
  * login screen. Only a refusal by the IdP may do that.
  */
 class AccountAuthenticatorTest {
+
+    private fun response(access: String, refresh: String?) =
+        TokenResponse(access, 300, refresh, "Bearer", null, null, additionalParameters = null)
+
+    @Test
+    fun rotatedTokenIsStoredBeforeAccessToken() {
+        val manager = mockk<AccountManager>(relaxed = true)
+        val account = mockk<Account>()
+        AccountAuthenticator.handleSuccessfulRefreshToken(response("dummy", "rotated"), account, "type", manager, "old")
+        verifySequence {
+            manager.setUserData(account, KEY_OAUTH2_REFRESH_TOKEN, "rotated")
+            manager.setAuthToken(account, "type", "dummy")
+        }
+    }
+
+    @Test
+    fun malformedSuccessKeepsRefreshTokenAndDoesNotCacheBlankAccess() {
+        listOf(null, "", "rotated").forEach { refresh ->
+            val manager = mockk<AccountManager>(relaxed = true)
+            val account = mockk<Account>()
+            assertThrows(NetworkErrorException::class.java) {
+                AccountAuthenticator.handleSuccessfulRefreshToken(response(" ", refresh), account, "type", manager, "old")
+            }
+            val expected = if (refresh.isNullOrBlank()) "old" else refresh
+            verifySequence { manager.setUserData(account, KEY_OAUTH2_REFRESH_TOKEN, expected) }
+        }
+    }
 
     @Test
     fun `refresh token rejected by the IdP is a permanent failure`() {

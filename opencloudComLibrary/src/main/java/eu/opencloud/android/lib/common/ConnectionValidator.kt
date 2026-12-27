@@ -218,7 +218,7 @@ class ConnectionValidator(
             Timber.i("Trying to refresh auth token for account $account")
             account.loadCredentials(context)
             // An empty token means the refresh was refused: the authenticator then only offers the login screen
-            credentialsWereRefreshed = !account.credentials?.authToken.isNullOrEmpty()
+            credentialsWereRefreshed = !account.credentials?.authToken.isNullOrBlank()
             if (credentialsWereRefreshed) {
                 client.credentials = account.credentials
             }

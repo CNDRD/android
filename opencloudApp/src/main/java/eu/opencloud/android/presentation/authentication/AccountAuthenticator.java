@@ -474,31 +474,26 @@ public class AccountAuthenticator extends AbstractAccountAuthenticator {
                 || error instanceof UnauthorizedException;
     }
 
-    private String handleSuccessfulRefreshToken(
+    static String handleSuccessfulRefreshToken(
             TokenResponse tokenResponse,
             Account account,
             String authTokenType,
             AccountManager accountManager,
             String oldRefreshToken
-    ) {
-            String newAccessToken = tokenResponse.getAccessToken();
+    ) throws NetworkErrorException {
+        String rotated = tokenResponse.getRefreshToken();
+        // Keep a rotated token even if the response lacks a usable access token.
+        String refreshToken = rotated == null || rotated.trim().isEmpty() ? oldRefreshToken : rotated;
+        accountManager.setUserData(account, KEY_OAUTH2_REFRESH_TOKEN, refreshToken);
 
-            String refreshTokenToUseFromNowOn;
-            if (tokenResponse.getRefreshToken() != null) {
-                refreshTokenToUseFromNowOn = tokenResponse.getRefreshToken();
-            } else {
-                refreshTokenToUseFromNowOn = oldRefreshToken;
-            }
-
-            // The refresh token goes first: it may have been rotated, which makes the old one useless. If the process
-            // dies before the access token is stored, the next call finds no access token and refreshes with it.
-            accountManager.setUserData(account, KEY_OAUTH2_REFRESH_TOKEN, refreshTokenToUseFromNowOn);
-            accountManager.setAuthToken(account, authTokenType, newAccessToken);
-
-            Timber.d("Token refreshed successfully for account [ %s ]", account.name);
-
-            return newAccessToken;
+        String accessToken = tokenResponse.getAccessToken();
+        if (accessToken == null || accessToken.trim().isEmpty()) {
+            throw new NetworkErrorException("Missing access token in refresh response");
         }
+        accountManager.setAuthToken(account, authTokenType, accessToken);
+        Timber.d("Token refreshed successfully for account [ %s ]", account.name);
+        return accessToken;
+    }
 
     /**
      * Return bundle with intent to access LoginActivity and UPDATE the token for the account

@@ -152,8 +152,10 @@ public class PrepareVideoPlayerAsyncTask extends AsyncTask<Object, Void, MediaSo
                     String auth = "Basic " + Base64.encodeToString(cred.getBytes(), Base64.URL_SAFE);
                     params.put("Authorization", auth);
                 } else if (credentials instanceof OpenCloudBearerCredentials) { // OAuth
-                    String bearerToken = credentials.getAuthToken();
-                    String auth = "Bearer " + bearerToken;
+                    String auth = credentials.getHeaderAuth();
+                    if (auth.isEmpty()) {
+                        return null;
+                    }
                     params.put("Authorization", auth);
                 }
 

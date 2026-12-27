@@ -63,6 +63,12 @@ class ConnectionValidatorTest {
 
     private val validator by lazy { ConnectionValidator(context, false) }
 
+    @Test
+    fun blankAccessTokenNeverCreatesBearerHeader() {
+        listOf("", "   ").forEach { assertEquals("", bearer(it).headerAuth) }
+        assertEquals("Bearer dummy", bearer("dummy").headerAuth)
+    }
+
     @Before
     fun setUp() {
         server = MockWebServer()
